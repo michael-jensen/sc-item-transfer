@@ -55,7 +55,8 @@ Nothing was copied. Fix the job and try again, or add --skip-path-check if you'r
 ```
 
 If the check itself can't run, for example because an environment doesn't answer on
-`/sitecore/api/authoring/graphql/v1/`, item-copy prints a warning and carries on without it. If it
+`/sitecore/api/authoring/graphql/v1/` within 2 minutes, item-copy prints a warning and carries on
+without it. If it
 reports a problem you know is wrong, `--skip-path-check` runs without it.
 
 ## Confirmation

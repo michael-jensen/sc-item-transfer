@@ -30,10 +30,14 @@ public sealed class FakeSitecore : HttpMessageHandler
     public Dictionary<string, string> SourceItems { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Items in the destination's master database: path (case-insensitive) → item ID.</summary>
     public Dictionary<string, string> DestinationItems { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Hosts whose authoring endpoint never answers (until the request is cancelled).</summary>
+    public HashSet<string> AuthoringHangs { get; } = [];
     /// <summary>Hosts whose authoring endpoint answers 404.</summary>
     public HashSet<string> AuthoringUnavailable { get; } = [];
-    /// <summary>Paths whose lookup returns this GraphQL error instead of an item.</summary>
-    public Dictionary<string, string> AuthoringItemErrors { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Paths whose lookup in the source returns this GraphQL error instead of an item.</summary>
+    public Dictionary<string, string> SourceItemErrors { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Paths whose lookup in the destination returns this GraphQL error instead of an item.</summary>
+    public Dictionary<string, string> DestinationItemErrors { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>An error for one path nulls the whole <c>data</c> object, as GraphQL does when <c>item</c> is non-null in the schema.</summary>
     public bool AuthoringItemErrorNullsData { get; set; }
     /// <summary>When set, every query fails as a whole with this GraphQL error and no data (e.g. a schema mismatch).</summary>
@@ -126,6 +130,8 @@ public sealed class FakeSitecore : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var body = request.Content is null ? null : await request.Content.ReadAsByteArrayAsync(ct);
+        if (request.RequestUri!.AbsolutePath.TrimEnd('/') == AuthoringPath && AuthoringHangs.Contains(request.RequestUri.Host))
+            await Task.Delay(Timeout.Infinite, ct);
         lock (_lock)
         {
             var uri = request.RequestUri!;
@@ -392,6 +398,7 @@ public sealed class FakeSitecore : HttpMessageHandler
         var query = json["query"]!.GetValue<string>();
         var variables = json["variables"]!.AsObject();
         var items = host == SourceHost ? SourceItems : DestinationItems;
+        var itemErrors = host == SourceHost ? SourceItemErrors : DestinationItemErrors;
 
         var data = new JsonObject();
         var errors = new JsonArray();
@@ -406,7 +413,7 @@ public sealed class FakeSitecore : HttpMessageHandler
             var path = arguments["path"];
             paths.Add(path);
 
-            if (AuthoringItemErrors.TryGetValue(path, out var error))
+            if (itemErrors.TryGetValue(path, out var error))
             {
                 data[alias] = null;
                 errors.Add(new JsonObject { ["message"] = error, ["path"] = new JsonArray(alias) });

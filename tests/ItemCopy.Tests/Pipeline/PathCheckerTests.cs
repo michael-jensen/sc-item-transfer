@@ -37,13 +37,16 @@ public class PathCheckerTests
             _fake.DestinationItems[path] = Id(path);
     }
 
+    private TimeSpan? _timeLimit;
+    private CancellationToken _ct = CancellationToken.None;
+
     private Task<PathCheckResult> CheckAsync(params JobItem[] items)
     {
         var httpClient = new HttpClient(_fake);
         var ui = new Ui(new StringWriter(), TextReader.Null, interactive: false, verbose: false, color: false);
         var tokens = new TokenProvider(httpClient, FakeSitecore.AuthUrl, "https://api.test", new ManualTime());
         var authoring = new AuthoringClient(new SitecoreHttp(httpClient, tokens, new RetryPolicy { Delay = (_, _) => Task.CompletedTask }, ui));
-        return new PathChecker(authoring).CheckAsync(new Job("DEV", "SIT", "master", items), _source, _destination, CancellationToken.None);
+        return new PathChecker(authoring, _timeLimit).CheckAsync(new Job("DEV", "SIT", "master", items), _source, _destination, _ct);
     }
 
     private static JobItem Item(string path, TransferScope scope = TransferScope.ItemAndDescendants) =>
@@ -191,11 +194,24 @@ public class PathCheckerTests
     public async Task Reports_a_lookup_error_as_a_problem()
     {
         InDestination(Site);
-        _fake.AuthoringItemErrors[Home] = "Access denied";
+        _fake.SourceItemErrors[Home] = "Access denied";
 
         var check = await CheckAsync(Item(Home));
 
         Assert.Equal($"Couldn't look up '{Home}' in DEV: Access denied", Assert.Single(check.Problems));
+    }
+
+    [Fact]
+    public async Task Reports_a_parent_whose_source_id_cannot_be_looked_up()
+    {
+        _fake.DestinationItems[Site] = "{99999999-9999-9999-9999-999999999999}";
+        _fake.SourceItemErrors[Site] = "Access denied";
+
+        var check = await CheckAsync(Item(Home));
+
+        Assert.Equal(
+            $"Couldn't look up '{Site}', the parent of '{Home}', in DEV, so its ID can't be compared with SIT's: Access denied",
+            Assert.Single(check.Problems));
     }
 
     [Fact]
@@ -207,6 +223,42 @@ public class PathCheckerTests
 
         Assert.Empty(check.Problems);
         Assert.StartsWith("Couldn't check that the paths exist in DEV", Assert.Single(check.Warnings));
+    }
+
+    [Fact]
+    public async Task Gives_up_on_a_source_that_does_not_answer_in_time()
+    {
+        _fake.AuthoringHangs.Add(FakeSitecore.SourceHost);
+        _timeLimit = TimeSpan.FromMilliseconds(200);
+
+        var check = await CheckAsync(Item(Home)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Empty(check.Problems);
+        var warning = Assert.Single(check.Warnings);
+        Assert.StartsWith("Couldn't check that the paths exist in DEV", warning);
+        Assert.EndsWith("No answer within 0.2 seconds.", warning);
+    }
+
+    [Fact]
+    public async Task Keeps_source_problems_when_the_destination_does_not_answer_in_time()
+    {
+        _fake.AuthoringHangs.Add(FakeSitecore.DestinationHost);
+        _timeLimit = TimeSpan.FromMilliseconds(200);
+
+        var check = await CheckAsync(Item(Home), Item("/sitecore/content/MySite/Nope")).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Single(check.Problems);
+        Assert.StartsWith("Couldn't check the parents in SIT", Assert.Single(check.Warnings));
+    }
+
+    [Fact]
+    public async Task Ctrl_c_cancels_the_check_instead_of_skipping_it()
+    {
+        _fake.AuthoringHangs.Add(FakeSitecore.SourceHost);
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        _ct = cts.Token;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CheckAsync(Item(Home)).WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
     [Fact]

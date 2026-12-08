@@ -186,17 +186,21 @@ Problems (abort before confirmation, exit 1; all reported at once):
 - An item's parent doesn't exist in the destination database, and no earlier item copies it (an
   earlier item with that exact path, or an earlier `ItemAndDescendants` ancestor). If a later item
   copies it, the message says to move that item first.
-- An item's parent exists in the destination with a different ID than in the source.
+- An item's parent exists in the destination with a different ID than in the source, or the
+  source lookup of the parent failed, so the IDs can't be compared.
 - An earlier `OverrideExistingTree` + `SingleItem` item whose path is a strict ancestor of an
   item's parent deletes that parent, and no item in between copies it again. (The last earlier item
   that copies or deletes the parent decides.)
 - The API returned an error for a specific path. If that error nulls the whole `data` object (as
   GraphQL does for a non-null field), the paths left unanswered are asked about again.
 
-If the check itself can't run (HTTP error, endpoint missing, GraphQL errors not tied to a path),
-it is a warning and the run continues without it: the check must never make a working setup
-unusable. A failed source lookup skips the whole check; a failed destination lookup keeps the
-source results. `--skip-path-check` skips the check, for when it reports a problem that is wrong.
+The check must never make a working setup unusable. If it can't run (HTTP error, endpoint
+missing, GraphQL errors not tied to a path), it is a warning and the run continues without it. A
+failed source lookup skips the whole check; a failed destination lookup keeps the source results.
+The whole check, retries included, gets 2 minutes; past that it warns and the run continues, while
+Ctrl+C still cancels the command. The limit is generous because a GraphQL endpoint's first request
+after a restart can be slow, and a short one would quietly switch the check off.
+`--skip-path-check` skips the check, for when it reports a problem that is wrong.
 
 Rejected alternatives: creating and immediately deleting each source transfer (starts a real
 export per path, and goes against creating transfers only when their turn comes), and always

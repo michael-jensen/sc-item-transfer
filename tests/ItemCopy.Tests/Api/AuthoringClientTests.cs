@@ -73,7 +73,7 @@ public class AuthoringClientTests
     public async Task Reports_an_error_for_one_path_against_that_path()
     {
         _fake.SourceItems[Home] = "{11111111-1111-1111-1111-111111111111}";
-        _fake.AuthoringItemErrors[Media] = "Access denied";
+        _fake.SourceItemErrors[Media] = "Access denied";
 
         var found = await Client().GetItemsAsync(_source, "master", [Home, Media], CancellationToken.None);
 
@@ -85,7 +85,7 @@ public class AuthoringClientTests
     public async Task Reports_errors_for_paths_even_when_the_api_drops_all_data()
     {
         _fake.SourceItems[Home] = "{11111111-1111-1111-1111-111111111111}";
-        _fake.AuthoringItemErrors[Media] = "Item not found";
+        _fake.SourceItemErrors[Media] = "Item not found";
         _fake.AuthoringItemErrorNullsData = true;
 
         var found = await Client().GetItemsAsync(_source, "master", [Home, Media], CancellationToken.None);
