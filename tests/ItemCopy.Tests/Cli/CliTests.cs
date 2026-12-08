@@ -172,6 +172,20 @@ public class ReportTests
         Assert.Contains("  OK       /sitecore/content/Footer  (1/1 item(s) written)", lines);
     }
 
+    [Theory]
+    [InlineData(false, "Nothing was copied. Fix the job and try again, or add --skip-path-check if you're sure it's right.")]
+    [InlineData(true, "Fix the job and try again, or add --skip-path-check if you're sure it's right.")]
+    public void Path_problems_say_the_job_cannot_run_and_what_to_do(bool dryRun, string advice)
+    {
+        Report.PathProblems("jobs/a.json", ["'/sitecore/content/Typo' doesn't exist in DEV's master database."], dryRun, Ui);
+
+        var lines = _output.ToString().Split(Environment.NewLine);
+        Assert.EndsWith("] ERROR: jobs/a.json can't run as written:", lines[0]);
+        Assert.Equal("  - '/sitecore/content/Typo' doesn't exist in DEV's master database.", lines[1]);
+        Assert.Equal("", lines[2]);
+        Assert.Equal(advice, lines[3]);
+    }
+
     [Fact]
     public void Dry_run_summary_lists_item_counts_and_failures()
     {

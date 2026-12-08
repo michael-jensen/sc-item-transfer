@@ -70,7 +70,7 @@ public class PathCheckerTests
         var check = await CheckAsync(Item(Home), Item(missing));
 
         var problem = Assert.Single(check.Problems);
-        Assert.Contains($"'{missing}' doesn't exist in DEV (master)", problem);
+        Assert.Equal($"'{missing}' doesn't exist in DEV's master database.", problem);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class PathCheckerTests
         var check = await CheckAsync(Item(Home));
 
         var problem = Assert.Single(check.Problems);
-        Assert.Contains($"'{Site}' (the parent of '{Home}') doesn't exist in SIT (master)", problem);
+        Assert.Equal($"'{Home}' would be copied but not appear in the content tree: its parent '{Site}' doesn't exist in SIT's master database. Add '{Site}' to the job before it.", problem);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public class PathCheckerTests
 
         var check = await CheckAsync(Item(Home, TransferScope.SingleItem), Item(Team));
 
-        Assert.Contains($"'{About}' (the parent of '{Team}') doesn't exist in SIT", Assert.Single(check.Problems));
+        Assert.Contains($"its parent '{About}' doesn't exist in SIT's master database", Assert.Single(check.Problems));
     }
 
     [Fact]
@@ -131,7 +131,10 @@ public class PathCheckerTests
 
         var check = await CheckAsync(new JobItem(Site, TransferScope.SingleItem, MergeStrategy.OverrideExistingTree), Item(About));
 
-        Assert.Contains($"'{Site}' (OverrideExistingTree, SingleItem) deletes '{Home}' (the parent of '{About}')", Assert.Single(check.Problems));
+        Assert.Equal(
+            $"'{About}' would be copied but not appear in the content tree: '{Site}' (OverrideExistingTree, SingleItem) deletes its parent '{Home}' first. " +
+            $"Copy '{Home}' again in between, or give '{Site}' the ItemAndDescendants scope.",
+            Assert.Single(check.Problems));
     }
 
     [Fact]
@@ -152,8 +155,7 @@ public class PathCheckerTests
         var check = await CheckAsync(Item(About), Item(Home));
 
         var problem = Assert.Single(check.Problems);
-        Assert.Contains($"'{Home}' (the parent of '{About}') doesn't exist in SIT", problem);
-        Assert.Contains($"Move '{Home}' before '{About}'", problem);
+        Assert.Equal($"'{About}' would be copied but not appear in the content tree: its parent '{Home}' doesn't exist in SIT's master database. Move '{Home}' before it.", problem);
     }
 
     [Fact]
@@ -163,7 +165,7 @@ public class PathCheckerTests
 
         var check = await CheckAsync(Item(Home));
 
-        Assert.Contains($"'{Site}' (the parent of '{Home}') has a different ID in SIT than in DEV", Assert.Single(check.Problems));
+        Assert.Equal($"'{Home}' would be copied but not appear in the content tree: its parent '{Site}' has a different ID in SIT than in DEV.", Assert.Single(check.Problems));
     }
 
     [Fact]
@@ -193,7 +195,7 @@ public class PathCheckerTests
 
         var check = await CheckAsync(Item(Home));
 
-        Assert.Contains($"Couldn't look up '{Home}' in DEV: Access denied", Assert.Single(check.Problems));
+        Assert.Equal($"Couldn't look up '{Home}' in DEV: Access denied", Assert.Single(check.Problems));
     }
 
     [Fact]

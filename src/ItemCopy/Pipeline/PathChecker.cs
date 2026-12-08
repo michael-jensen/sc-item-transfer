@@ -46,7 +46,7 @@ public sealed class PathChecker(AuthoringClient authoring)
             }
             if (found.Id is null)
             {
-                problems.Add($"'{path}' doesn't exist in {source.Name} ({job.Database}). Check the path for typos.");
+                problems.Add($"'{path}' doesn't exist in {source.Name}'s {job.Database} database.");
                 continue;
             }
             if (parents[i] is not { } parent)
@@ -57,7 +57,7 @@ public sealed class PathChecker(AuthoringClient authoring)
             if (last is null)
                 needParent.Add(i);
             else if (!Copies(last, parent))
-                problems.Add($"'{last.Path}' (OverrideExistingTree, SingleItem) deletes '{parent}' (the parent of '{path}') before '{path}' is copied, so '{path}' wouldn't appear in the content tree. Copy '{parent}' again between them, or give '{last.Path}' the ItemAndDescendants scope.");
+                problems.Add($"{NotInTree(path)}: '{last.Path}' (OverrideExistingTree, SingleItem) deletes its parent '{parent}' first. Copy '{parent}' again in between, or give '{last.Path}' the ItemAndDescendants scope.");
         }
 
         if (needParent.Count == 0)
@@ -79,28 +79,27 @@ public sealed class PathChecker(AuthoringClient authoring)
             var path = items[i].Path;
             var parent = parents[i]!;
             var there = inDestination[parent];
-            var which = $"'{parent}' (the parent of '{path}')";
 
             if (there.Error is not null)
             {
-                problems.Add($"Couldn't look up {which} in {destination.Name}: {there.Error}");
+                problems.Add($"Couldn't look up '{parent}', the parent of '{path}', in {destination.Name}: {there.Error}");
             }
             else if (there.Id is null)
             {
                 var later = items.Skip(i + 1).FirstOrDefault(l => Copies(l, parent));
-                var fix = later is null
-                    ? $"Add '{parent}' to the job before '{path}'."
-                    : $"Move '{later.Path}' before '{path}'.";
-                problems.Add($"{which} doesn't exist in {destination.Name} ({job.Database}), so '{path}' would be copied but not appear in the content tree. {fix}");
+                var fix = later is null ? $"Add '{parent}' to the job before it." : $"Move '{later.Path}' before it.";
+                problems.Add($"{NotInTree(path)}: its parent '{parent}' doesn't exist in {destination.Name}'s {job.Database} database. {fix}");
             }
             else if (inSource[parent].Id is { } sourceId && !SameId(sourceId, there.Id))
             {
-                problems.Add($"{which} has a different ID in {destination.Name} than in {source.Name}, so '{path}' would be copied but not appear under it.");
+                problems.Add($"{NotInTree(path)}: its parent '{parent}' has a different ID in {destination.Name} than in {source.Name}.");
             }
         }
 
         return new PathCheckResult(problems, warnings);
     }
+
+    private static string NotInTree(string path) => $"'{path}' would be copied but not appear in the content tree";
 
     /// <summary>The parent path, or null for a path with none (<c>/sitecore</c>).</summary>
     internal static string? ParentOf(string path)

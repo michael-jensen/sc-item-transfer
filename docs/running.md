@@ -48,8 +48,10 @@ stops before anything is copied if:
   copied (same problem).
 
 ```
-ERROR: jobs/home-to-sit.json has 1 path problem(s). Nothing was copied.
-  - '/sitecore/media library/Project/Sample' doesn't exist in DEV (master). Check the path for typos.
+ERROR: jobs/home-to-sit.json can't run as written:
+  - '/sitecore/media library/Project/Sample' doesn't exist in DEV's master database.
+
+Nothing was copied. Fix the job and try again, or add --skip-path-check if you're sure it's right.
 ```
 
 If the check itself can't run, for example because an environment doesn't answer on

@@ -118,10 +118,7 @@ public static class Program
                 ui.Warn(warning);
             if (check.Problems.Count > 0)
             {
-                ui.Error($"{options.JobPath} has {check.Problems.Count} path problem(s). Nothing was copied.");
-                foreach (var problem in check.Problems)
-                    ui.Plain($"  - {problem}", Ui.Ansi.Red);
-                ui.Plain("  If a problem is wrong, --skip-path-check runs without this check.", Ui.Ansi.Dim);
+                Report.PathProblems(options.JobPath!, check.Problems, options.DryRun, ui);
                 return 1;
             }
             if (check.Warnings.Count == 0)
