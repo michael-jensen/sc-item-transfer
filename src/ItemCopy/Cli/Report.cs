@@ -38,6 +38,16 @@ public static class Report
         ui.Plain();
     }
 
+    /// <summary>Explains why the path check stopped the run, and what to do about it.</summary>
+    public static void PathProblems(string jobPath, IReadOnlyList<string> problems, bool dryRun, Ui ui)
+    {
+        ui.Error($"{jobPath} can't run as written:");
+        foreach (var problem in problems)
+            ui.Plain($"  - {problem}", Ui.Ansi.Red);
+        ui.Plain();
+        ui.Plain($"{(dryRun ? "" : "Nothing was copied. ")}Fix the job and try again, or add --skip-path-check if you're sure it's right.");
+    }
+
     public static void Summary(RunResult run, SitecoreEnvironment source, SitecoreEnvironment destination, Ui ui)
     {
         ui.Plain();

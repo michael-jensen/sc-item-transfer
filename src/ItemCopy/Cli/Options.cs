@@ -19,7 +19,8 @@ public sealed record Options(
     bool DryRun = false,
     string? EnvFile = null,
     TimeSpan? Timeout = null,
-    bool Verbose = false)
+    bool Verbose = false,
+    bool SkipPathCheck = false)
 {
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(30);
 
@@ -34,6 +35,7 @@ public sealed record Options(
           --yes                 Don't ask for confirmation (protected environments also need --confirm-env).
           --confirm-env <name>  Confirm a protected destination (e.g. PROD) without typing it.
           --dry-run             Check the job, both sets of credentials, and each path's item count, then stop.
+          --skip-path-check     Don't look the paths up in the source and their parents in the destination before starting.
           --env-file <path>     Use this .env file instead of ./.env or the one next to the executable.
           --timeout <duration>  Max wait for an export or .raif, or for a load to make progress, e.g. 90s, 30m, 2h. Default 30m.
           --verbose             Log every HTTP request.
@@ -51,7 +53,7 @@ public sealed record Options(
             throw new ConfigException($"Unknown command '{args[0]}'. Run 'item-copy --help' for usage.");
 
         string? jobPath = null, confirmEnv = null, envFile = null;
-        bool yes = false, dryRun = false, verbose = false;
+        bool yes = false, dryRun = false, verbose = false, skipPathCheck = false;
         TimeSpan? timeout = null;
 
         for (var i = 1; i < args.Count; i++)
@@ -67,6 +69,9 @@ public sealed record Options(
                     break;
                 case "--verbose":
                     verbose = true;
+                    break;
+                case "--skip-path-check":
+                    skipPathCheck = true;
                     break;
                 case "--confirm-env":
                     confirmEnv = Value(args, ref i, arg);
@@ -92,7 +97,7 @@ public sealed record Options(
         if (jobPath is null)
             throw new ConfigException("Missing job file. Usage: item-copy run <job.json>");
 
-        return new Options(Command.Run, jobPath, yes, confirmEnv, dryRun, envFile, timeout, verbose);
+        return new Options(Command.Run, jobPath, yes, confirmEnv, dryRun, envFile, timeout, verbose, skipPathCheck);
     }
 
     /// <summary>Parses <c>90s</c>, <c>30m</c>, <c>2h</c>, <c>1.5h</c>.</summary>

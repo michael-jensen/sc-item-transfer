@@ -4,6 +4,7 @@
 item-copy run <job.json> [options]
 
   --dry-run             Check the job, both sets of credentials, and each path's item count, then stop.
+  --skip-path-check     Don't run the path check (see below).
   --yes                 Skip the y/N prompt (protected destinations also need --confirm-env).
   --confirm-env <name>  Confirm a protected destination (e.g. PROD) without typing it.
   --env-file <path>     Use a specific .env file.
@@ -17,8 +18,9 @@ Run it from your working folder so it finds `.env` there (see
 
 ## Dry runs
 
-Start with `--dry-run`. Besides validating the job and credentials, it exports each path from the
-source to count its items, then deletes those exports. Nothing is sent to the destination:
+Start with `--dry-run`. Besides validating the job and credentials and running the
+[path check](#path-check), it exports each path from the source to count its items, then deletes
+those exports. Nothing is sent to the destination:
 
 ```
 Dry run: nothing was written to SIT.
@@ -31,11 +33,38 @@ A count much larger than you expected means the path is too broad. A path the so
 fails here rather than mid-run. The load estimate helps plan a release window: loading is the slow
 part, and large trees take hours.
 
+## Path check
+
+Every run, dry or not, checks the job's paths after signing in and before asking to proceed. It
+looks each path up in the source, and each item's parent in the destination, using the Authoring
+and Management GraphQL API. It takes a second and starts nothing on either environment. The run
+stops before anything is copied if:
+
+- a path doesn't exist in the source;
+- an item's parent doesn't exist in the destination and no earlier item copies it (the item would be
+  copied but not appear in the content tree);
+- an item's parent exists in the destination with a different ID than in the source (same problem);
+- an earlier `OverrideExistingTree` + `SingleItem` item deletes an item's parent before the item is
+  copied (same problem).
+
+```
+ERROR: jobs/home-to-sit.json can't run as written:
+  - '/sitecore/media library/Project/Sample' doesn't exist in DEV's master database.
+
+Nothing was copied. Fix the job and try again, or add --skip-path-check if you're sure it's right.
+```
+
+If the check itself can't run, for example because an environment doesn't answer on
+`/sitecore/api/authoring/graphql/v1/` within 2 minutes, item-copy prints a warning and carries on
+without it. If it
+reports a problem you know is wrong, `--skip-path-check` runs without it.
+
 ## Confirmation
 
 Before writing anything, item-copy prints the plan (environments, database, each path with its scope
-and merge strategy, and any warnings) and asks to proceed. For a protected destination you must type
-its name; `--yes` alone isn't enough there, so automation needs `--yes --confirm-env prod`.
+and merge strategy, and any warnings), checks the paths, and asks to proceed. For a protected
+destination you must type its name; `--yes` alone isn't enough there, so automation needs
+`--yes --confirm-env prod`.
 `SITECORE_PROTECTED_ENVS` in `.env` sets which destinations are protected (default `PROD`).
 
 ## What happens

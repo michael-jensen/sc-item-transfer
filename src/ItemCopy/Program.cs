@@ -105,6 +105,26 @@ public static class Program
         }
 
         var http = new SitecoreHttp(httpClient, tokens, new RetryPolicy(), ui);
+
+        if (options.SkipPathCheck)
+        {
+            ui.Warn("Skipping the path check (--skip-path-check).");
+        }
+        else
+        {
+            ui.Info($"Checking the paths in {source.Name} and their parents in {destination.Name}...");
+            var check = await new PathChecker(new AuthoringClient(http)).CheckAsync(job, source, destination, ct);
+            foreach (var warning in check.Warnings)
+                ui.Warn(warning);
+            if (check.Problems.Count > 0)
+            {
+                Report.PathProblems(options.JobPath!, check.Problems, options.DryRun, ui);
+                return 1;
+            }
+            if (check.Warnings.Count == 0)
+                ui.Info($"Paths OK: all exist in {source.Name}, and each one's parent is in {destination.Name} or is copied first.");
+        }
+
         var runner = new TransferRunner(
             new ContentTransferClient(http, ui),
             new ItemTransferClient(http),

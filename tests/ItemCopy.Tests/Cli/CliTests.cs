@@ -9,9 +9,9 @@ public class OptionsTests
     [Fact]
     public void Parses_run_with_all_options()
     {
-        var options = Options.Parse(["run", "jobs/a.json", "--yes", "--confirm-env", "prod", "--dry-run", "--env-file", "x.env", "--timeout", "90s", "--verbose"]);
+        var options = Options.Parse(["run", "jobs/a.json", "--yes", "--confirm-env", "prod", "--dry-run", "--env-file", "x.env", "--timeout", "90s", "--verbose", "--skip-path-check"]);
 
-        Assert.Equal(new Options(Command.Run, "jobs/a.json", true, "prod", true, "x.env", TimeSpan.FromSeconds(90), true), options);
+        Assert.Equal(new Options(Command.Run, "jobs/a.json", true, "prod", true, "x.env", TimeSpan.FromSeconds(90), true, true), options);
     }
 
     [Theory]
@@ -170,6 +170,20 @@ public class ReportTests
         var lines = _output.ToString().Split(Environment.NewLine);
         Assert.Contains("  OK       /sitecore/content/Home  (312/1046 item(s) written; existing items kept aren't counted)", lines);
         Assert.Contains("  OK       /sitecore/content/Footer  (1/1 item(s) written)", lines);
+    }
+
+    [Theory]
+    [InlineData(false, "Nothing was copied. Fix the job and try again, or add --skip-path-check if you're sure it's right.")]
+    [InlineData(true, "Fix the job and try again, or add --skip-path-check if you're sure it's right.")]
+    public void Path_problems_say_the_job_cannot_run_and_what_to_do(bool dryRun, string advice)
+    {
+        Report.PathProblems("jobs/a.json", ["'/sitecore/content/Typo' doesn't exist in DEV's master database."], dryRun, Ui);
+
+        var lines = _output.ToString().Split(Environment.NewLine);
+        Assert.EndsWith("] ERROR: jobs/a.json can't run as written:", lines[0]);
+        Assert.Equal("  - '/sitecore/content/Typo' doesn't exist in DEV's master database.", lines[1]);
+        Assert.Equal("", lines[2]);
+        Assert.Equal(advice, lines[3]);
     }
 
     [Fact]

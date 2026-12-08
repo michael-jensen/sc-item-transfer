@@ -55,7 +55,9 @@ Items are applied **in the order listed**, each as its own transfer, and results
 
 **Parent items must already exist in the destination with the same IDs.** If they don't, the item
 transfers "successfully" but doesn't appear in the content tree. Copy from a common ancestor with
-`ItemAndDescendants`, or list parents before children.
+`ItemAndDescendants`, or list parents before children. Before each run, item-copy checks that every
+path exists in the source and that every parent is in the destination or copied by an earlier item;
+see [Path check](running.md#path-check).
 
 item-copy checks the order before it starts:
 
