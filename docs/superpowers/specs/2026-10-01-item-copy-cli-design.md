@@ -172,6 +172,36 @@ Warnings (shown in the plan, run continues):
 
 "Ancestor" = path prefix on a `/` boundary, case-insensitive.
 
+### Path check (after sign-in, before confirmation)
+
+*Added 2026-12-07.* Validation can't tell whether a path exists, and a run creates each item's source
+transfer only when its turn comes, so a mistyped path used to fail only after earlier items had been
+written. A run (dry or not) now looks the paths up first with the **Authoring and Management GraphQL
+API** (`POST https://{host}/sitecore/api/authoring/graphql/v1/`, same automation-client bearer token):
+one query per environment, one aliased `item(where: { database, path }) { itemId }` per path, paths
+passed as variables. It starts nothing on either environment.
+
+Problems (abort before confirmation, exit 1; all reported at once):
+- A path doesn't exist in the source database.
+- An item's parent doesn't exist in the destination database, and no earlier item copies it (an
+  earlier item with that exact path, or an earlier `ItemAndDescendants` ancestor). If a later item
+  copies it, the message says to move that item first.
+- An item's parent exists in the destination with a different ID than in the source.
+- An earlier `OverrideExistingTree` + `SingleItem` item whose path is a strict ancestor of an
+  item's parent deletes that parent, and no item in between copies it again. (The last earlier item
+  that copies or deletes the parent decides.)
+- The API returned an error for a specific path. If that error nulls the whole `data` object (as
+  GraphQL does for a non-null field), the paths left unanswered are asked about again.
+
+If the check itself can't run (HTTP error, endpoint missing, GraphQL errors not tied to a path),
+it is a warning and the run continues without it: the check must never make a working setup
+unusable. A failed source lookup skips the whole check; a failed destination lookup keeps the
+source results. `--skip-path-check` skips the check, for when it reports a problem that is wrong.
+
+Rejected alternatives: creating and immediately deleting each source transfer (starts a real
+export per path, and goes against creating transfers only when their turn comes), and always
+running a dry run first (a full export per path on every run).
+
 ### Repository files
 
 - `.gitignore`: `.env`, `jobs/*` except `jobs/*.example.json`, `bin/`, `obj/`,
@@ -184,6 +214,7 @@ Warnings (shown in the plan, run continues):
 ```
 item-copy run <job.json> [--yes] [--confirm-env <name>] [--dry-run]
                          [--env-file <path>] [--timeout <duration>] [--verbose]
+                         [--skip-path-check]
 item-copy --help | --version
 ```
 
@@ -198,7 +229,8 @@ item-copy --help | --version
 1. Load env + job, validate, print the plan: source name→host, destination
    name→host, database, then a numbered table of paths with scope and merge
    strategy. `OverrideExistingTree` rows are highlighted as destructive.
-   Warnings follow the table.
+   Warnings follow the table. Then get both tokens and run the path check
+   (above); problems abort here.
 2. `--dry-run`: acquire a token for source and destination (verifies
    credentials), then create a source transfer per item (all concurrently),
    wait for each export, print each path's item count (or why it failed) and an
@@ -314,8 +346,10 @@ src/ItemCopy/                      net10.0 console, AssemblyName=item-copy, no N
   Http/SitecoreHttp.cs             send helper: auth header, refresh, retry, errors
   Api/ContentTransferClient.cs     Content Transfer endpoints
   Api/ItemTransferClient.cs        Item Transfer endpoints + ID resolution
+  Api/AuthoringClient.cs           Authoring GraphQL item lookups for the path check
   Api/ContentDisposition.cs        IsMedia / ItemsProcessed / ItemsSkipped parsing
   Api/Models.cs                    request/response DTOs
+  Pipeline/PathChecker.cs          path check: source paths, destination parents
   Pipeline/TransferRunner.cs       per-item steps, failure policy, cleanup
   Pipeline/RunResult.cs            per-item results, summary, exit code
 tests/ItemCopy.Tests/              xUnit

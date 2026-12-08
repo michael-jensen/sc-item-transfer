@@ -20,13 +20,13 @@ real-world response, so the first live runs should be small.
 
 ```
 src/ItemCopy/
-  Program.cs            entry point: load config, validate, plan, confirm, run
+  Program.cs            entry point: load config, validate, plan, check paths, confirm, run
   Cli/                  options, confirmation, console output, plan/summary
   Config/               .env parsing, named environments, job model and validation
   Http/                 tokens, authorised requests with refresh and retry
-  Api/                  Content Transfer and Item Transfer API clients
-  Pipeline/             run orchestration and results
-tests/ItemCopy.Tests/   unit tests, plus pipeline tests against an in-memory fake of both APIs
+  Api/                  Content Transfer, Item Transfer and Authoring GraphQL API clients
+  Pipeline/             path check, run orchestration and results
+tests/ItemCopy.Tests/   unit tests, plus pipeline tests against an in-memory fake of the APIs
 docs/                   user documentation
 docs/superpowers/specs/ design spec
 ```

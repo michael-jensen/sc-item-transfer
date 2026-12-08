@@ -109,9 +109,9 @@ item-copy run jobs/home-to-sit.json --dry-run
 item-copy run jobs/home-to-sit.json
 ```
 
-The dry run checks the job and both sets of credentials, and counts the items each path covers,
-without writing anything. The real run shows its plan and asks before writing anything. See
-[Running item-copy](docs/running.md).
+The dry run checks the job, both sets of credentials and that each path exists, and counts the
+items each path covers, without writing anything. The real run shows its plan, checks the paths and
+asks before writing anything. See [Running item-copy](docs/running.md).
 
 ## Documentation
 

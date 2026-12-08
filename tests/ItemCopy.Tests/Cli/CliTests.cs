@@ -9,9 +9,9 @@ public class OptionsTests
     [Fact]
     public void Parses_run_with_all_options()
     {
-        var options = Options.Parse(["run", "jobs/a.json", "--yes", "--confirm-env", "prod", "--dry-run", "--env-file", "x.env", "--timeout", "90s", "--verbose"]);
+        var options = Options.Parse(["run", "jobs/a.json", "--yes", "--confirm-env", "prod", "--dry-run", "--env-file", "x.env", "--timeout", "90s", "--verbose", "--skip-path-check"]);
 
-        Assert.Equal(new Options(Command.Run, "jobs/a.json", true, "prod", true, "x.env", TimeSpan.FromSeconds(90), true), options);
+        Assert.Equal(new Options(Command.Run, "jobs/a.json", true, "prod", true, "x.env", TimeSpan.FromSeconds(90), true, true), options);
     }
 
     [Theory]

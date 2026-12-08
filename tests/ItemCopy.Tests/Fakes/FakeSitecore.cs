@@ -19,9 +19,27 @@ public sealed class FakeSitecore : HttpMessageHandler
 
     private const string ContentPrefix = "/sitecore/api/content/transfer/v1/transfers";
     private const string ItemsPrefix = "/sitecore/shell/api/v3/ItemsTransfer";
+    private const string AuthoringPath = "/sitecore/api/authoring/graphql/v1";
 
     private readonly Lock _lock = new();
     private int _itemTransferCounter;
+
+    // ---- Authoring and Management API ----
+
+    /// <summary>Items in the source's master database: path (case-insensitive) → item ID.</summary>
+    public Dictionary<string, string> SourceItems { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Items in the destination's master database: path (case-insensitive) → item ID.</summary>
+    public Dictionary<string, string> DestinationItems { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Hosts whose authoring endpoint answers 404.</summary>
+    public HashSet<string> AuthoringUnavailable { get; } = [];
+    /// <summary>Paths whose lookup returns this GraphQL error instead of an item.</summary>
+    public Dictionary<string, string> AuthoringItemErrors { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>An error for one path nulls the whole <c>data</c> object, as GraphQL does when <c>item</c> is non-null in the schema.</summary>
+    public bool AuthoringItemErrorNullsData { get; set; }
+    /// <summary>When set, every query fails as a whole with this GraphQL error and no data (e.g. a schema mismatch).</summary>
+    public string? AuthoringRequestError { get; set; }
+    /// <summary>Each authoring query received: host, database, and the paths it looked up.</summary>
+    public List<(string Host, string Database, List<string> Paths)> AuthoringQueries { get; } = [];
 
     // ---- Behaviour switches ----
 
@@ -120,6 +138,9 @@ public sealed class FakeSitecore : HttpMessageHandler
                 return Status(HttpStatusCode.Unauthorized);
             if (RejectFirstRequestTo.Remove(uri.Host))
                 return Status(HttpStatusCode.Unauthorized);
+
+            if (request.Method == HttpMethod.Post && uri.AbsolutePath.TrimEnd('/') == AuthoringPath)
+                return Authoring(uri.Host, body!);
 
             return uri.Host switch
             {
@@ -354,6 +375,55 @@ public sealed class FakeSitecore : HttpMessageHandler
         }
 
         return Status(HttpStatusCode.NotFound);
+    }
+
+    /// <summary>
+    /// Answers <c>alias: item(where: { database: $x, path: $y }) { ... }</c> selections, in any argument
+    /// order, from <see cref="SourceItems"/> or <see cref="DestinationItems"/>. A missing item is null.
+    /// </summary>
+    private HttpResponseMessage Authoring(string host, byte[] body)
+    {
+        if (AuthoringUnavailable.Contains(host) || host is not (SourceHost or DestinationHost))
+            return Status(HttpStatusCode.NotFound);
+        if (AuthoringRequestError is { } requestError)
+            return Json(HttpStatusCode.OK, new { errors = new[] { new { message = requestError } } });
+
+        var json = JsonNode.Parse(body)!;
+        var query = json["query"]!.GetValue<string>();
+        var variables = json["variables"]!.AsObject();
+        var items = host == SourceHost ? SourceItems : DestinationItems;
+
+        var data = new JsonObject();
+        var errors = new JsonArray();
+        var paths = new List<string>();
+        var database = "";
+        foreach (System.Text.RegularExpressions.Match selection in Regex.Matches(query, @"(\w+)\s*:\s*item\s*\(\s*where\s*:\s*\{([^}]*)\}\s*\)"))
+        {
+            var alias = selection.Groups[1].Value;
+            var arguments = Regex.Matches(selection.Groups[2].Value, @"(\w+)\s*:\s*\$(\w+)")
+                .ToDictionary(a => a.Groups[1].Value, a => variables[a.Groups[2].Value]!.GetValue<string>());
+            database = arguments["database"];
+            var path = arguments["path"];
+            paths.Add(path);
+
+            if (AuthoringItemErrors.TryGetValue(path, out var error))
+            {
+                data[alias] = null;
+                errors.Add(new JsonObject { ["message"] = error, ["path"] = new JsonArray(alias) });
+            }
+            else
+            {
+                data[alias] = database == "master" && items.TryGetValue(path, out var id)
+                    ? new JsonObject { ["itemId"] = id }
+                    : null;
+            }
+        }
+        AuthoringQueries.Add((host, database, paths));
+
+        var response = new JsonObject { ["data"] = errors.Count > 0 && AuthoringItemErrorNullsData ? null : data };
+        if (errors.Count > 0)
+            response["errors"] = errors;
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response.ToJsonString(), Encoding.UTF8, "application/json") };
     }
 
     private string NewItemTransfer(string blobName, string path)
