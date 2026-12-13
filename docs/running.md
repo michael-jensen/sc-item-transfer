@@ -62,9 +62,11 @@ reports a problem you know is wrong, `--skip-path-check` runs without it.
 ## Confirmation
 
 Before writing anything, item-copy prints the plan (environments, database, each path with its scope
-and merge strategy, and any warnings), checks the paths, and asks to proceed. For a protected
-destination you must type its name; `--yes` alone isn't enough there, so automation needs
-`--yes --confirm-env prod`.
+and merge strategy, and any warnings), checks the paths, and asks to proceed. Under each path, a line
+says what that scope and merge strategy will do to the destination, e.g. "replaces or adds every item
+in the subtree; keeps items that exist only in the destination". Lines for `OverrideExistingTree` are
+red. For a protected destination you must type its name; `--yes` alone isn't enough there, so
+automation needs `--yes --confirm-env prod`.
 `SITECORE_PROTECTED_ENVS` in `.env` sets which destinations are protected (default `PROD`).
 
 ## What happens

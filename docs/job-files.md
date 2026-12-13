@@ -71,9 +71,12 @@ item-copy checks the order before it starts:
 ## Editor support
 
 The `"$schema"` line points your editor at [`job.schema.json`](../job.schema.json), which gives
-autocomplete, descriptions and validation in VS Code and Rider. The path is relative to the job file,
-so `"../job.schema.json"` works for job files in `jobs/` with the schema one level up, as in the
-working folder and this repository. For a job file anywhere else, point at the published copy instead:
+autocomplete, descriptions and validation in VS Code and Rider. In VS Code, autocomplete and hover
+also describe each `scope` and `mergeStrategy` value.
+
+The path is relative to the job file, so `"../job.schema.json"` works for job files in `jobs/` with
+the schema one level up, as in the working folder and this repository. For a job file anywhere
+else, point at the published copy instead:
 
 ```json
 "$schema": "https://raw.githubusercontent.com/michael-jensen/sc-item-transfer/main/job.schema.json"

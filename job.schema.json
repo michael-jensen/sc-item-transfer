@@ -39,12 +39,21 @@
             "type": "string",
             "description": "SingleItem transfers only this item; ItemAndDescendants transfers the whole subtree.",
             "enum": ["SingleItem", "ItemAndDescendants"],
+            "markdownEnumDescriptions": [
+              "Transfers only this item, not its children. The default.",
+              "Transfers this item and its whole subtree."
+            ],
             "default": "SingleItem"
           },
           "mergeStrategy": {
             "type": "string",
             "description": "How to handle items that already exist in the destination. OverrideExistingTree deletes the destination item and all its descendants before writing.",
             "enum": ["OverrideExistingItem", "KeepExistingItem", "OverrideExistingTree"],
+            "markdownEnumDescriptions": [
+              "Replaces items that already exist in the destination and adds missing ones. Never deletes: items that exist only in the destination stay. The default.",
+              "Only adds items that are missing. Items that already exist in the destination are left unchanged. Never deletes.",
+              "**Deletes** the destination item and all its descendants, then writes the transferred items. With `ItemAndDescendants` the destination subtree ends up matching the source. With `SingleItem` the item's children are deleted and not replaced."
+            ],
             "default": "OverrideExistingItem"
           }
         }

@@ -25,8 +25,8 @@ public static class Report
         {
             var item = job.Items[i];
             var destructive = item.MergeStrategy == MergeStrategy.OverrideExistingTree;
-            var line = $"{i + 1,3}  {item.Scope.ToString().PadRight(scopeWidth)}  {item.MergeStrategy.ToString().PadRight(mergeWidth)}  {item.Path}";
-            ui.Plain(destructive ? $"{line}  ← deletes existing destination subtree" : line, destructive ? Ui.Ansi.Red : null);
+            ui.Plain($"{i + 1,3}  {item.Scope.ToString().PadRight(scopeWidth)}  {item.MergeStrategy.ToString().PadRight(mergeWidth)}  {item.Path}", destructive ? Ui.Ansi.Red : null);
+            ui.Plain($"     {Effect(item)}", destructive ? Ui.Ansi.Red : Ui.Ansi.Dim);
         }
 
         if (warnings.Count > 0)
@@ -113,6 +113,18 @@ public static class Report
 
         LeftBehind(run, source, destination, ui);
     }
+
+    /// <summary>What an item does to the destination, from its scope and merge strategy together.</summary>
+    private static string Effect(JobItem item) => (item.Scope, item.MergeStrategy) switch
+    {
+        (TransferScope.SingleItem, MergeStrategy.OverrideExistingItem) => "replaces or adds this item; its children aren't touched",
+        (TransferScope.SingleItem, MergeStrategy.KeepExistingItem) => "adds this item if it's missing; otherwise changes nothing",
+        (TransferScope.SingleItem, MergeStrategy.OverrideExistingTree) => "deletes this item and all its descendants, then adds back only the item",
+        (TransferScope.ItemAndDescendants, MergeStrategy.OverrideExistingItem) => "replaces or adds every item in the subtree; keeps items that exist only in the destination",
+        (TransferScope.ItemAndDescendants, MergeStrategy.KeepExistingItem) => "adds missing items in the subtree; existing items stay as they are",
+        (TransferScope.ItemAndDescendants, MergeStrategy.OverrideExistingTree) => "deletes the destination subtree, then writes the source subtree in its place",
+        _ => throw new ArgumentOutOfRangeException(nameof(item), $"{item.Scope}, {item.MergeStrategy}"),
+    };
 
     /// <summary>e.g. "312/1046 item(s) written", or null if nothing has loaded yet.</summary>
     public static string? Written(ItemResult result)

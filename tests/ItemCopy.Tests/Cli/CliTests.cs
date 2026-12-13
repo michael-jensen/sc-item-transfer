@@ -131,6 +131,30 @@ public class ReportTests
 
     private Ui Ui => new(_output, TextReader.Null, interactive: false, verbose: false, color: false);
 
+    [Theory]
+    [InlineData(TransferScope.SingleItem, MergeStrategy.OverrideExistingItem, "replaces or adds this item; its children aren't touched")]
+    [InlineData(TransferScope.SingleItem, MergeStrategy.KeepExistingItem, "adds this item if it's missing; otherwise changes nothing")]
+    [InlineData(TransferScope.SingleItem, MergeStrategy.OverrideExistingTree, "deletes this item and all its descendants, then adds back only the item")]
+    [InlineData(TransferScope.ItemAndDescendants, MergeStrategy.OverrideExistingItem, "replaces or adds every item in the subtree; keeps items that exist only in the destination")]
+    [InlineData(TransferScope.ItemAndDescendants, MergeStrategy.KeepExistingItem, "adds missing items in the subtree; existing items stay as they are")]
+    [InlineData(TransferScope.ItemAndDescendants, MergeStrategy.OverrideExistingTree, "deletes the destination subtree, then writes the source subtree in its place")]
+    public void Plan_says_under_each_item_what_it_does_to_the_destination(TransferScope scope, MergeStrategy merge, string effect)
+    {
+        var job = new Job("DEV", "SIT", "master",
+        [
+            new JobItem("/sitecore/content/Home", scope, merge),
+            new JobItem("/sitecore/content/Footer", TransferScope.SingleItem, MergeStrategy.KeepExistingItem),
+        ]);
+
+        Report.Plan(job, Dev, Sit, destinationProtected: false, [], Ui);
+
+        var lines = _output.ToString().Split(Environment.NewLine);
+        var home = Array.FindIndex(lines, l => l.EndsWith("  /sitecore/content/Home"));
+        Assert.Equal($"     {effect}", lines[home + 1]);
+        var footer = Array.FindIndex(lines, l => l.EndsWith("  /sitecore/content/Footer"));
+        Assert.Equal("     adds this item if it's missing; otherwise changes nothing", lines[footer + 1]);
+    }
+
     [Fact]
     public void Summary_explains_a_load_that_was_still_running_when_the_run_stopped()
     {
